@@ -225,9 +225,14 @@
     .header { margin-bottom: 14px; }
     .header h1 { font-size: 18px; }
     .card { padding: 12px 14px; margin-bottom: 10px; }
-    #drop-zone { padding: 18px 10px; }
+
+    /* source row: stack vertically so the file drop-zone doesnt get squeezed
+       by the two fixed-width buttons sitting next to it in a flex row */
+    .source-row { flex-direction: column; }
+    #drop-zone { padding: 18px 10px; width: 100%; }
     #drop-zone p { font-size: 13px; }
-    .src-btn { min-width: 64px; font-size: 10px; padding: 12px 6px; }
+    .src-btn { flex-direction: row; width: 100%; min-width: unset; font-size: 13px; padding: 12px; justify-content: center; }
+
     .controls { grid-template-columns: 1fr; gap: 14px; }
     input[type=range] { height: 5px; }
     input[type=range]::-webkit-slider-thumb { width: 24px; height: 24px; }
@@ -400,7 +405,7 @@
 
   <!-- remote peer's ascii feed shown as small picture-in-picture during a call -->
   <div id="remote-pip">
-    <span class="pip-label">them</span>
+    <span class="pip-label">you</span>
     <canvas id="remote-canvas"></canvas>
   </div>
 </div>
@@ -733,8 +738,9 @@ const setBtns = on => {
   [playBtn, pauseBtn, stopBtn, progressBar, snapBtn, gifStartBtn, recStartBtn].forEach(el => el.disabled = !on);
 };
 
-// which video element are we currently reading frames from
-const activeSource = () => callMode ? camVid : (camMode ? camVid : vid);
+// which video element are we currently reading frames from for the BIG ascii view
+// in a call, the big view is the OTHER person — thats the whole point of a video call
+const activeSource = () => callMode ? remoteVid : (camMode ? camVid : vid);
 
 // is the current source a "live" feed (webcam or call) vs a seekable file
 const isLiveSource = () => camMode || callMode;
@@ -939,9 +945,15 @@ camFacingSel.addEventListener('change', async ()=>{
   if (camMode || callMode) await restartCamStream();
 });
 
+// phones dont need 720p just to downscale into a 60-col ascii grid
+// asking for less resolution upfront = way less work per frame later
+const isMobileDevice = window.innerWidth <= 600;
+
 async function getCamStream(facing) {
+  const res = isMobileDevice ? { width: { ideal: 640 }, height: { ideal: 480 } }
+                              : { width: { ideal: 1280 }, height: { ideal: 720 } };
   return navigator.mediaDevices.getUserMedia({
-    video: { facingMode: facing, width: { ideal: 1280 }, height: { ideal: 720 } },
+    video: { facingMode: facing, ...res },
     audio: callMode, // only grab mic audio when on a call, webcam-only mode doesnt need it
   });
 }
@@ -1521,16 +1533,22 @@ function setupActiveCall(call) {
   call.on('stream', remoteStream => {
     remoteVid.srcObject = remoteStream;
     remoteVid.play();
-    remotePip.style.display = 'block';
-    startRemoteLoop();
+    remoteVid.addEventListener('loadeddata', () => {
+      placeholder.style.display  = 'none';
+      renderCanvas.style.display = 'block';
+      setStatus('On call 📡','call');
+    }, { once: true });
+    if (!running) { running = true; startLoop(); }
   });
 
   call.on('close', () => { setStatus('Call ended by the other side.'); stopCall(); });
   call.on('error', err => { setStatus('Call error: '+err, 'err'); stopCall(); });
 
-  // wire our local video element to the cam stream (same as webcam mode)
+  // local cam feed wired up — this becomes the small PIP (its US, not them)
   camVid.srcObject = camStream;
   camVid.play();
+  remotePip.style.display = 'block'; // PIP now shows OUR own camera, see startLocalPipLoop
+  startLocalPipLoop();
 
   callMode = true;
   callBtn.classList.add('active');
@@ -1544,28 +1562,32 @@ function setupActiveCall(call) {
   timeDisp.textContent = 'Live call';
   placeholder.style.display = 'none';
   renderCanvas.style.display = 'block';
+  showPlaceholder('Waiting for them to join...');
+  placeholder.style.display = 'block';
+  renderCanvas.style.display = 'none';
 
   setBtns(true);
   progressBar.disabled = true;
 
-  running = true;
-  startLoop();
   dot.classList.add('on','call');
-  setStatus('On call 📡','call');
+  setStatus('Connected — waiting for their video 📡','call');
   updateColsDisplay();
 }
 
-// render the remote person's video into the small picture-in-picture canvas
-// kept simple - just a live mirror of their feed, not run through our ascii pipeline
-// (they're running their own ascii pipeline on their end and sending US that already
-//  if they also have this page open, OR raw video if they dont — either way we just show it)
-function startRemoteLoop() {
+// small PIP in the corner shows YOUR OWN camera, raw (not ascii'd)
+// exactly how facetime/zoom/whatsapp do it — small preview of yourself,
+// big view is the person you're calling
+function startLocalPipLoop() {
   const draw = () => {
     if (!callMode) return;
-    if (remoteVid.readyState >= 2 && remoteVid.videoWidth > 0) {
-      remoteCanvas.width  = 160;
-      remoteCanvas.height = Math.round(160 * (remoteVid.videoHeight/remoteVid.videoWidth));
-      remoteCtx.drawImage(remoteVid, 0, 0, remoteCanvas.width, remoteCanvas.height);
+    if (camVid.readyState >= 2 && camVid.videoWidth > 0) {
+      remoteCanvas.width  = 120;
+      remoteCanvas.height = Math.round(120 * (camVid.videoHeight/camVid.videoWidth));
+      const mirror = camFacingSel.value === 'user';
+      remoteCtx.save();
+      if (mirror) { remoteCtx.translate(remoteCanvas.width,0); remoteCtx.scale(-1,1); }
+      remoteCtx.drawImage(camVid, 0, 0, remoteCanvas.width, remoteCanvas.height);
+      remoteCtx.restore();
     }
     requestAnimationFrame(draw);
   };
