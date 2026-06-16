@@ -515,6 +515,19 @@
     border-color: var(--danger-red);
   }
 
+  button.btn.orange {
+    background: var(--accent-orange);
+    border-color: var(--accent-orange);
+    color: #000;
+    font-weight: 600;
+    box-shadow: 0 2px 10px var(--accent-orange-glow);
+  }
+
+  button.btn.orange:hover:not(:disabled) {
+    background: #ff9933;
+    box-shadow: 0 4px 15px rgba(255, 136, 0, 0.4);
+  }
+
   /* Right Column: Settings Card Styles */
   .settings-column {
     display: flex;
@@ -641,6 +654,19 @@
     box-shadow: 0 0 10px var(--accent-orange-glow);
   }
 
+  .src-btn.active-stop {
+    color: var(--danger-red) !important;
+    border-color: var(--danger-red) !important;
+    background: rgba(255, 51, 102, 0.08) !important;
+    box-shadow: 0 0 12px var(--danger-glow) !important;
+    animation: stop-pulse 1.6s infinite alternate;
+  }
+
+  @keyframes stop-pulse {
+    from { box-shadow: 0 0 6px var(--danger-glow); }
+    to { box-shadow: 0 0 16px rgba(255, 51, 102, 0.35); }
+  }
+
   /* Control Panels */
   .control-groups {
     display: flex;
@@ -760,13 +786,14 @@
   video, #sample-canvas { display: none; }
   
   #cam-video, #remote-video {
-    display: block;
+    display: block !important;
     position: absolute;
-    width: 1px;
-    height: 1px;
-    opacity: 0;
+    left: -9999px;
+    top: -9999px;
+    width: 320px;
+    height: 240px;
+    opacity: 0.01;
     pointer-events: none;
-    overflow: hidden;
   }
 
   /* Call modal styling */
@@ -784,12 +811,13 @@
 
   #call-modal {
     background: #0f111a;
-    border: 1px solid var(--border-color);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-top: 3px solid var(--accent-orange);
     border-radius: 16px;
     padding: 28px;
     max-width: 400px;
     width: 100%;
-    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6), 0 0 30px rgba(255, 136, 0, 0.03);
     position: relative;
     animation: scaleUp 0.25s cubic-bezier(0.16, 1, 0.3, 1);
   }
@@ -859,19 +887,137 @@
 
   #call-modal-close {
     position: absolute;
-    top: 16px;
-    right: 16px;
-    border: none;
-    background: none;
+    top: 18px;
+    right: 18px;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    background: rgba(255, 255, 255, 0.02);
     color: var(--text-secondary);
-    font-size: 18px;
+    font-size: 14px;
     cursor: pointer;
-    padding: 4px 8px;
-    transition: color 0.2s;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.2s ease;
   }
 
   #call-modal-close:hover {
     color: var(--text-primary);
+    background: rgba(255, 255, 255, 0.08);
+    border-color: rgba(255, 255, 255, 0.2);
+    transform: scale(1.05);
+  }
+
+  /* Premium Call Modal Buttons and Inputs */
+  .btn-modal {
+    font-family: var(--font-ui);
+    font-weight: 600;
+    font-size: 13px;
+    letter-spacing: 0.5px;
+    padding: 12px 20px;
+    border-radius: 10px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    width: 100%;
+    transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+    border: 1px solid transparent;
+  }
+  
+  .btn-modal svg {
+    transition: transform 0.2s ease;
+  }
+
+  .btn-modal:hover svg {
+    transform: scale(1.15) rotate(-5deg);
+  }
+
+  .btn-modal-primary {
+    background: linear-gradient(135deg, var(--accent-neon) 0%, #00e676 100%);
+    color: #000;
+    box-shadow: 0 4px 15px rgba(0, 255, 136, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+  }
+
+  .btn-modal-primary:hover:not(:disabled) {
+    background: linear-gradient(135deg, #00e676 0%, #00ff88 100%);
+    box-shadow: 0 6px 20px rgba(0, 255, 136, 0.4), 0 0 10px var(--accent-glow);
+    transform: translateY(-1px);
+  }
+
+  .btn-modal-primary:active:not(:disabled) {
+    transform: translateY(1px) scale(0.98);
+  }
+
+  .btn-modal-secondary {
+    background: linear-gradient(135deg, var(--accent-orange) 0%, #ff6600 100%);
+    color: #000;
+    box-shadow: 0 4px 15px rgba(255, 136, 0, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+  }
+
+  .btn-modal-secondary:hover:not(:disabled) {
+    background: linear-gradient(135deg, #ff6600 0%, var(--accent-orange) 100%);
+    box-shadow: 0 6px 20px rgba(255, 136, 0, 0.4), 0 0 10px var(--accent-orange-glow);
+    transform: translateY(-1px);
+  }
+
+  .btn-modal-secondary:active:not(:disabled) {
+    transform: translateY(1px) scale(0.98);
+  }
+  
+  .call-input-wrap {
+    position: relative;
+    margin-bottom: 16px;
+    width: 100%;
+  }
+
+  .call-input-wrap input {
+    background: rgba(0, 0, 0, 0.4) !important;
+    border: 1px solid rgba(255, 255, 255, 0.1) !important;
+    padding: 14px 20px !important;
+    border-radius: 10px !important;
+    font-size: 16px !important;
+    font-weight: 600 !important;
+    letter-spacing: 2px !important;
+    color: var(--text-primary) !important;
+    text-align: center !important;
+    text-transform: uppercase !important;
+    transition: all 0.3s ease !important;
+    width: 100%;
+    outline: none;
+  }
+
+  .call-input-wrap input:focus {
+    border-color: var(--accent-orange) !important;
+    box-shadow: 0 0 15px rgba(255, 136, 0, 0.25) !important;
+    background: rgba(255, 136, 0, 0.02) !important;
+  }
+  
+  /* QR Code Box Styling */
+  .qr-badge-wrapper {
+    background: #ffffff;
+    padding: 12px;
+    border-radius: 12px;
+    display: inline-block;
+    box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5), 0 0 1px rgba(255, 255, 255, 0.2);
+    margin: 12px auto 8px;
+    transition: transform 0.2s ease;
+  }
+  .qr-badge-wrapper:hover {
+    transform: scale(1.03);
+  }
+  
+  .qr-badge-hint {
+    font-family: var(--font-ui);
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--text-secondary);
+    margin-top: 4px;
+    margin-bottom: 14px;
+    letter-spacing: 0.2px;
   }
 
   /* Footer */
@@ -1728,8 +1874,8 @@ function resetModeUI() {
   camFacingCtrl.style.display = 'none';
   callBadge.style.display = 'none';
   remotePip.style.display = 'none';
-  camBtn.classList.remove('active');
-  callBtn.classList.remove('active');
+  camBtn.classList.remove('active', 'active-stop');
+  callBtn.classList.remove('active', 'active-stop');
 }
 
 // ---- file video events ----
@@ -1886,7 +2032,14 @@ async function startCam() {
     });
 
     camMode = true;
-    camBtn.classList.add('active');
+    camBtn.classList.add('active', 'active-stop');
+    camBtn.innerHTML = `
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M16 16v1a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2m5.66 0H14a2 2 0 0 1 2 2v3.34l1 1L23 7v10l-2.66-1.9"/>
+        <line x1="1" y1="1" x2="23" y2="23"/>
+      </svg>
+      End Webcam
+    `;
     playerWrap.classList.add('cam-mode');
     speedCtrl.classList.add('hidden');
 
@@ -1925,14 +2078,26 @@ function handleCamError(err) {
     setStatus(`Camera error: ${err.message}`,'err');
   }
   camMode = false;
-  camBtn.classList.remove('active');
+  camBtn.classList.remove('active', 'active-stop');
+  camBtn.innerHTML = `
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2"/>
+    </svg>
+    Webcam
+  `;
 }
 
 function stopCam() {
   if (camStream) { camStream.getTracks().forEach(t=>t.stop()); camStream=null; }
   camVid.srcObject = null;
   camMode = false;
-  camBtn.classList.remove('active');
+  camBtn.classList.remove('active', 'active-stop');
+  camBtn.innerHTML = `
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2"/>
+    </svg>
+    Webcam
+  `;
   playerWrap.classList.remove('cam-mode');
   speedCtrl.classList.remove('hidden');
   camFacingCtrl.style.display = 'none';
@@ -1974,7 +2139,10 @@ function drawFrame() {
 
 
 
-  sampleCvs.width=cols; sampleCvs.height=rows;
+  if (sampleCvs.width !== cols || sampleCvs.height !== rows) {
+    sampleCvs.width = cols;
+    sampleCvs.height = rows;
+  }
 
   if (mirror) {
     sCtx.save();
@@ -2005,9 +2173,12 @@ function drawFrame() {
   const canvasW  = playerWrap.clientWidth || 960;
   const charW    = canvasW / cols;
   const charH    = charW / 0.6;
+  const targetH  = Math.round(rows * charH);
 
-  renderCanvas.width  = canvasW;
-  renderCanvas.height = Math.round(rows * charH);
+  if (renderCanvas.width !== canvasW || renderCanvas.height !== targetH) {
+    renderCanvas.width  = canvasW;
+    renderCanvas.height = targetH;
+  }
 
   rCtx.fillStyle = '#000';
   rCtx.fillRect(0,0,renderCanvas.width,renderCanvas.height);
@@ -2297,13 +2468,32 @@ callModalOverlay.addEventListener('click', e => { if (e.target === callModalOver
 
 function openCallModal() {
   callModalBody.innerHTML = `
-    <h3>📡 Start a video call</h3>
-    <p>Generate a code and share it with a friend, or enter their code to join them.</p>
-    <button class="accent" id="gen-code-btn" style="width:100%;justify-content:center;margin-bottom:14px;">Generate my call code</button>
-    <p style="margin-top:18px">Got a code from someone?</p>
-    <input type="text" id="call-join-input" placeholder="ABCD12" maxlength="8" />
-    <div class="btns">
-      <button class="call-accent" id="join-call-btn" style="flex:1;justify-content:center">Join call</button>
+    <h3>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-right:4px; vertical-align:-3px;">
+        <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/>
+      </svg>
+      Start a Video Call
+    </h3>
+    <p>Generate a call link/code and share it with a friend, or paste their code below to connect.</p>
+    
+    <button class="btn-modal btn-modal-primary" id="gen-code-btn" style="margin-bottom:18px;">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/>
+      </svg>
+      Generate My Code
+    </button>
+    
+    <div style="border-top:1px solid rgba(255,255,255,0.06); margin-top:16px; padding-top:16px;">
+      <p style="margin-bottom:12px;">Got a code from someone?</p>
+      <div class="call-input-wrap">
+        <input type="text" id="call-join-input" placeholder="ABCD12" maxlength="8" />
+      </div>
+      <button class="btn-modal btn-modal-secondary" id="join-call-btn">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M15 3h6v6M10 14L21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>
+        </svg>
+        Join Call
+      </button>
     </div>
   `;
   callModalOverlay.style.display = 'flex';
@@ -2345,22 +2535,27 @@ async function ensureQrLib() {
   });
 }
 
-async function insertQrCode(container, text) {
+async function insertQrCode(container, url) {
   const ok = await ensureQrLib();
   if (!ok) return;
   try {
+    const wrapper = document.createElement('div');
+    wrapper.className = 'qr-badge-wrapper';
+    
     const cvs = document.createElement('canvas');
-    await QRCode.toCanvas(cvs, text, {
+    await QRCode.toCanvas(cvs, url, {
       errorCorrectionLevel: 'M',
-      width: 180,
-      margin: 2,
-      color: { dark: '#ff8800', light: '#141414' },
+      width: 160,
+      margin: 1,
+      color: { dark: '#0f111a', light: '#ffffff' }, // High contrast modules on white frame
     });
-    cvs.style.cssText = 'display:block;margin:8px auto 14px;border-radius:6px;';
-    container.appendChild(cvs);
-    const hint = document.createElement('p');
-    hint.style.cssText = 'font-size:11px;color:#555;margin:0 0 10px;text-align:center';
-    hint.textContent = 'Scan the QR — or tap the code above to copy';
+    cvs.style.display = 'block';
+    wrapper.appendChild(cvs);
+    container.appendChild(wrapper);
+    
+    const hint = document.createElement('div');
+    hint.className = 'qr-badge-hint';
+    hint.textContent = 'Scan with phone camera to auto-join call';
     container.appendChild(hint);
   } catch(e) {
     console.warn('QR render failed:', e);
@@ -2394,18 +2589,26 @@ async function generateCallCode() {
 
   peer.on('open', id => {
     const shortCode = id.replace('ascii-','').toUpperCase();
+    const shareUrl = window.location.href.split('?')[0] + '?join=' + shortCode;
+    
     callModalBody.innerHTML = `
-      <h3>📡 Your call code</h3>
-      <p>Send this code to your friend. They paste it into "join call" on their side.</p>
-      <div class="call-code-box" id="code-display" title="Click to copy">${shortCode}</div>
-      <div id="qr-container" style="text-align:center;margin:4px 0 2px"></div>
-      <p style="margin-top:10px;color:var(--cam)">Waiting for them to join...</p>
+      <h3>📡 Your Call Code</h3>
+      <p>Share the link or the code below. Your friend can open the link directly or enter the code to join.</p>
+      <div class="call-code-box" id="code-display" title="Click to copy link">${shortCode}</div>
+      <div id="qr-container" style="text-align:center;"></div>
+      <p style="margin-top:10px;color:var(--accent-cyan);font-weight:600;font-size:12px;letter-spacing:0.5px;">Waiting for connection...</p>
     `;
+    
     document.getElementById('code-display').addEventListener('click', () => {
-      navigator.clipboard.writeText(shortCode).catch(()=>{});
-      setStatus('Code copied to clipboard','call');
+      navigator.clipboard.writeText(shareUrl).then(() => {
+        setStatus('Call link copied!','call');
+      }).catch(()=>{
+        navigator.clipboard.writeText(shortCode).catch(()=>{});
+        setStatus('Code copied to clipboard','call');
+      });
     });
-    insertQrCode(document.getElementById('qr-container'), shortCode);
+    
+    insertQrCode(document.getElementById('qr-container'), shareUrl);
   });
 
   // someone is calling US (they entered our code)
@@ -2421,6 +2624,7 @@ async function generateCallCode() {
 }
 
 async function joinCall(shortCode) {
+  callModalOverlay.style.display = 'flex';
   callModalBody.innerHTML = `<h3>📡 Connecting...</h3><p>Calling ${shortCode}...</p>`;
 
   const ok = await ensurePeerLib();
@@ -2478,7 +2682,14 @@ function setupActiveCall(call) {
   startLocalPipLoop();
 
   callMode = true;
-  callBtn.classList.add('active');
+  callBtn.classList.add('active', 'active-stop');
+  callBtn.innerHTML = `
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M10.68 13.31a16 16 0 0 0 3.41 2.6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7 2 2 0 0 1 1.72 2v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91"/>
+      <line x1="23" y1="1" x2="1" y2="23"/>
+    </svg>
+    End Call
+  `;
   playerWrap.classList.add('call-mode');
   callBadge.style.display = 'block';
   speedCtrl.classList.add('hidden');
@@ -2508,8 +2719,11 @@ function startLocalPipLoop() {
   const draw = () => {
     if (!callMode) return;
     if (camVid.readyState >= 2 && camVid.videoWidth > 0) {
-      remoteCanvas.width  = 120;
-      remoteCanvas.height = Math.round(120 * (camVid.videoHeight/camVid.videoWidth));
+      const targetH = Math.round(120 * (camVid.videoHeight/camVid.videoWidth));
+      if (remoteCanvas.width !== 120 || remoteCanvas.height !== targetH) {
+        remoteCanvas.width  = 120;
+        remoteCanvas.height = targetH;
+      }
       const mirror = camFacingSel.value === 'user';
       remoteCtx.save();
       if (mirror) { remoteCtx.translate(remoteCanvas.width,0); remoteCtx.scale(-1,1); }
@@ -2529,7 +2743,13 @@ function stopCall() {
   remoteVid.srcObject = null;
 
   callMode = false;
-  callBtn.classList.remove('active');
+  callBtn.classList.remove('active', 'active-stop');
+  callBtn.innerHTML = `
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/>
+    </svg>
+    Video Call
+  `;
   playerWrap.classList.remove('call-mode');
   callBadge.style.display = 'none';
   remotePip.style.display = 'none';
@@ -2608,6 +2828,27 @@ document.querySelectorAll('select[style*="display:none"]').forEach(sel => {
 });
 
 updateColsDisplay();
+
+// Check for auto-join URL query parameter
+function checkAutoJoin() {
+  const params = new URLSearchParams(window.location.search);
+  const joinCode = params.get('join');
+  if (joinCode) {
+    const cleanCode = joinCode.trim().toUpperCase();
+    if (cleanCode.length > 0) {
+      // Clear query params from address bar so refreshing doesn't loop
+      window.history.replaceState({}, document.title, window.location.pathname);
+      
+      // Auto-trigger join call
+      setStatus(`Auto-joining call: ${cleanCode}...`, 'call');
+      setTimeout(() => {
+        joinCall(cleanCode);
+      }, 800);
+    }
+  }
+}
+
+checkAutoJoin();
 </script>
 
 
