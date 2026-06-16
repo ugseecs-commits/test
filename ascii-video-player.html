@@ -1,0 +1,1630 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>ASCII Video Player</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  /* ascii video player — semester 4 project gone way too far 💀 */
+
+  :root {
+    --bg: #0d0d0d;
+    --surface: #141414;
+    --border: #252525;
+    --accent: #00ff88;
+    --text: #e0e0e0;
+    --muted: #555;
+    --red: #ff4444;
+    --cam: #7b5ea7;  /* purple = webcam mode */
+    --call: #ff8800; /* orange = call mode */
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 20px 16px 48px;
+  }
+
+  .header { width: 100%; max-width: 980px; display: flex; align-items: baseline; gap: 10px; margin-bottom: 22px; }
+  .header h1 { font-size: 20px; font-weight: 700; color: var(--accent); letter-spacing: -0.5px; }
+  .header span { font-size: 12px; color: var(--muted); }
+
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 16px 18px; width: 100%; max-width: 980px; margin-bottom: 12px; }
+
+  .source-row { display: flex; gap: 10px; align-items: stretch; }
+
+  #drop-zone {
+    flex: 1;
+    border: 2px dashed var(--border);
+    border-radius: 8px;
+    padding: 22px 16px;
+    text-align: center;
+    cursor: pointer;
+    transition: border-color .15s, background .15s;
+  }
+  #drop-zone:hover, #drop-zone.over { border-color: var(--accent); background: rgba(0,255,136,.04); }
+  #drop-zone p { font-size: 14px; color: var(--muted); margin-top: 8px; }
+  #drop-zone small { font-size: 11px; color: #383838; }
+  #drop-zone svg { opacity: .4; }
+  #file-input { display: none; }
+
+  .src-btn {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-width: 90px;
+    padding: 16px 12px;
+    border: 2px dashed var(--border);
+    border-radius: 8px;
+    background: transparent;
+    color: var(--muted);
+    font-size: 12px;
+    cursor: pointer;
+    transition: border-color .15s, color .15s, background .15s;
+    white-space: nowrap;
+  }
+  .src-btn:hover { border-color: var(--cam); color: var(--cam); background: rgba(123,94,167,.06); }
+  .src-btn.active { border-color: var(--cam); color: var(--cam); background: rgba(123,94,167,.1); }
+  .src-btn svg { opacity: .6; transition: opacity .15s; }
+  .src-btn:hover svg, .src-btn.active svg { opacity: 1; }
+  .src-btn:disabled { opacity: .3; cursor: not-allowed; }
+
+  /* call button — separate orange accent */
+  #call-btn:hover { border-color: var(--call); color: var(--call); background: rgba(255,136,0,.06); }
+  #call-btn.active { border-color: var(--call); color: var(--call); background: rgba(255,136,0,.1); }
+
+  #player-wrap.cam-mode  { border-color: var(--cam); }
+  #player-wrap.call-mode { border-color: var(--call); }
+
+  .controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; margin-top: 14px; }
+  .ctrl { display: flex; flex-direction: column; gap: 5px; }
+  .ctrl label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; }
+  .ctrl-row { display: flex; align-items: center; gap: 8px; }
+
+  input[type=range] { -webkit-appearance: none; appearance: none; flex: 1; height: 3px; background: var(--border); border-radius: 2px; outline: none; cursor: pointer; }
+  input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; background: var(--accent); border-radius: 50%; cursor: pointer; }
+
+  .val { font-size: 12px; font-weight: 600; color: var(--accent); min-width: 50px; text-align: right; }
+
+  select { background: var(--bg); border: 1px solid var(--border); border-radius: 6px; color: var(--text); font-size: 13px; padding: 6px 10px; outline: none; cursor: pointer; width: 100%; }
+  select:focus { border-color: var(--accent); }
+
+  input[type=text] { background: var(--bg); border: 1px solid var(--border); border-radius: 6px; color: var(--text); font-size: 13px; padding: 6px 10px; outline: none; width: 100%; }
+  input[type=text]:focus { border-color: var(--accent); }
+  input[type=text]::placeholder { color: var(--muted); }
+
+  .btns { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border); }
+
+  button { background: transparent; border: 1px solid var(--border); border-radius: 7px; color: var(--text); font-size: 13px; padding: 8px 14px; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; transition: background .1s, border-color .1s; white-space: nowrap; }
+  button:hover:not(:disabled) { background: #1e1e1e; border-color: #3a3a3a; }
+  button:active:not(:disabled) { transform: scale(.97); }
+  button:disabled { opacity: .3; cursor: not-allowed; }
+  button.accent { background: var(--accent); border-color: var(--accent); color: #000; font-weight: 600; }
+  button.accent:hover:not(:disabled) { background: #00cc6a; border-color: #00cc6a; }
+  button.danger { border-color: var(--red); color: var(--red); }
+  button.danger:hover:not(:disabled) { background: rgba(255,68,68,.1); }
+  button.call-accent { background: var(--call); border-color: var(--call); color: #000; font-weight: 600; }
+  button.call-accent:hover:not(:disabled) { background: #e67a00; border-color: #e67a00; }
+
+  #speed-ctrl { transition: opacity .2s; }
+  #speed-ctrl.hidden { opacity: .3; pointer-events: none; }
+
+  #status { font-size: 12px; color: var(--muted); width: 100%; max-width: 980px; margin-bottom: 8px; display: flex; align-items: center; gap: 6px; min-height: 16px; }
+  #status.ok   { color: var(--accent); }
+  #status.err  { color: var(--red); }
+  #status.cam  { color: var(--cam); }
+  #status.call { color: var(--call); }
+
+  .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); display: none; }
+  .dot.on { display: inline-block; animation: blink 1s ease-in-out infinite alternate; }
+  .dot.cam  { background: var(--cam); }
+  .dot.call { background: var(--call); }
+  @keyframes blink { from{opacity:1} to{opacity:.2} }
+
+  #player-wrap { width: 100%; max-width: 980px; background: #000; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; min-height: 140px; display: flex; align-items: center; justify-content: center; position: relative; }
+  #render-canvas { display: block; width: 100%; image-rendering: pixelated; }
+  #placeholder { text-align: center; color: #2a2a2a; font-size: 14px; padding: 40px; }
+  #placeholder svg { opacity: .2; display: block; margin: 0 auto 10px; }
+
+  .prog-wrap { width: 100%; max-width: 980px; display: flex; align-items: center; gap: 10px; margin-top: 8px; }
+  .prog-wrap input[type=range] { flex: 1; }
+  .time { font-size: 11px; color: var(--muted); white-space: nowrap; min-width: 85px; text-align: right; }
+
+  #rec-badge, #call-badge {
+    display: none;
+    position: absolute;
+    top: 10px; right: 12px;
+    background: var(--red);
+    color: #fff;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 3px 10px;
+    border-radius: 20px;
+    letter-spacing: .5px;
+    animation: blink 1s ease-in-out infinite alternate;
+  }
+  #call-badge { background: var(--call); right: auto; left: 12px; animation: none; }
+
+  .char-mode-opts { margin-top: 8px; display: none; }
+  .char-mode-opts.show { display: block; }
+
+  video, #sample-canvas, #cam-video, #remote-video { display: none; }
+
+  footer { margin-top: 32px; font-size: 12px; color: #444; text-align: center; display: flex; align-items: center; justify-content: center; gap: 8px; letter-spacing: 0.3px; }
+  footer strong { color: #ccc; font-weight: 700; letter-spacing: 1.5px; font-size: 13px; }
+  footer .sep { color: #2a2a2a; }
+  footer a { color: var(--accent); text-decoration: none; font-size: 12px; }
+  footer a:hover { text-decoration: underline; }
+
+  /* call modal — shown when starting/joining a call */
+  #call-modal-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,.75);
+    z-index: 100;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+  }
+  #call-modal {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 24px;
+    max-width: 420px;
+    width: 100%;
+  }
+  #call-modal h3 { font-size: 16px; margin-bottom: 14px; color: var(--call); }
+  #call-modal p { font-size: 13px; color: var(--muted); margin-bottom: 10px; line-height: 1.5; }
+  .call-code-box {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 14px;
+    text-align: center;
+    font-size: 24px;
+    font-weight: 700;
+    letter-spacing: 4px;
+    color: var(--call);
+    margin-bottom: 12px;
+    cursor: pointer;
+    user-select: all;
+  }
+  .call-code-box:hover { border-color: var(--call); }
+  #call-join-input { text-align: center; font-size: 18px; letter-spacing: 3px; text-transform: uppercase; }
+  #call-modal .btns { border-top: none; padding-top: 0; margin-top: 14px; }
+  #call-modal-close { position: absolute; top: 14px; right: 14px; border: none; background: none; color: var(--muted); font-size: 18px; cursor: pointer; padding: 4px 8px; }
+
+  /* picture-in-picture style remote preview during call */
+  #remote-pip {
+    display: none;
+    position: absolute;
+    bottom: 10px; right: 10px;
+    width: 110px;
+    border: 2px solid var(--call);
+    border-radius: 6px;
+    overflow: hidden;
+    background: #000;
+  }
+  #remote-pip canvas { display: block; width: 100%; }
+  #remote-pip .pip-label { position: absolute; top: 2px; left: 4px; font-size: 9px; color: var(--call); background: rgba(0,0,0,.6); padding: 1px 5px; border-radius: 3px; }
+
+  /* mobile fixes — tested on chrome android + safari ios */
+  @media (max-width: 600px) {
+    body { padding: 12px 10px 60px; }
+    .header { margin-bottom: 14px; }
+    .header h1 { font-size: 18px; }
+    .card { padding: 12px 14px; margin-bottom: 10px; }
+    #drop-zone { padding: 18px 10px; }
+    #drop-zone p { font-size: 13px; }
+    .src-btn { min-width: 64px; font-size: 10px; padding: 12px 6px; }
+    .controls { grid-template-columns: 1fr; gap: 14px; }
+    input[type=range] { height: 5px; }
+    input[type=range]::-webkit-slider-thumb { width: 24px; height: 24px; }
+    select, input[type=text] { font-size: 16px; padding: 10px 10px; }
+    .btns { gap: 6px; }
+    button { font-size: 14px; padding: 12px 10px; flex: 1 1 auto; justify-content: center; }
+    .export-group { width: 100%; display: flex; gap: 6px; padding-top: 6px; border-top: 1px solid var(--border); }
+    .btns-spacer { display: none; }
+    .prog-wrap input[type=range]::-webkit-slider-thumb { width: 24px; height: 24px; }
+    .time { min-width: 68px; font-size: 12px; }
+    .val { min-width: 44px; font-size: 13px; }
+    #remote-pip { width: 80px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>ASCII.PLAY</h1>
+  <span>colored character video renderer</span>
+</div>
+
+<div class="card">
+  <div class="source-row">
+    <div id="drop-zone" onclick="document.getElementById('file-input').click()">
+      <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="2" y="2" width="20" height="20" rx="3"/><polygon points="10 8 16 12 10 16 10 8"/>
+      </svg>
+      <p>Tap to pick a video</p>
+      <small>mp4 · webm · ogg only</small>
+      <input type="file" id="file-input" accept="video/mp4,video/webm,video/ogg,.mp4,.webm,.ogg" />
+    </div>
+
+    <button class="src-btn" id="cam-btn" title="Use webcam">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2"/>
+      </svg>
+      Webcam
+    </button>
+
+    <button class="src-btn" id="call-btn" title="Start a video call">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/>
+      </svg>
+      Call
+    </button>
+  </div>
+</div>
+
+<!-- settings -->
+<div class="card">
+  <div class="controls">
+
+    <div class="ctrl">
+      <label>Size</label>
+      <div class="ctrl-row">
+        <input type="range" id="cols" min="40" max="220" step="5" value="120" />
+        <span class="val" id="cols-val">120 × —</span>
+      </div>
+    </div>
+
+    <div class="ctrl" id="speed-ctrl">
+      <label>Speed <small style="text-transform:none;letter-spacing:0">(video only)</small></label>
+      <div class="ctrl-row">
+        <input type="range" id="speed" min="0.25" max="4" step="0.25" value="1" />
+        <span class="val" id="speed-val">1×</span>
+      </div>
+    </div>
+
+    <div class="ctrl">
+      <label>FPS cap</label>
+      <select id="fps-cap">
+        <option value="60">60 fps</option>
+        <option value="30" selected>30 fps</option>
+        <option value="24">24 fps</option>
+        <option value="15">15 fps</option>
+        <option value="10">10 fps</option>
+      </select>
+    </div>
+
+    <div class="ctrl">
+      <label>Character set</label>
+      <div class="ctrl-row">
+        <select id="char-set" style="flex:1">
+          <option value="dense">Dense</option>
+          <option value="classic">Classic</option>
+          <option value="blocks">Blocks ░▒▓</option>
+          <option value="minimal">Minimal</option>
+          <option value="custom_chars">Custom chars</option>
+          <option value="custom_word">Word repeat</option>
+        </select>
+      </div>
+      <div class="char-mode-opts" id="custom-chars-wrap">
+        <input type="text" id="custom-chars-input" placeholder="e.g.  @#&*+=-:." maxlength="80" />
+      </div>
+      <div class="char-mode-opts" id="custom-word-wrap">
+        <input type="text" id="custom-word-input" placeholder="e.g.  HELLO, BSCS, YOLO" maxlength="120" />
+        <small style="color:var(--muted);font-size:11px;margin-top:4px;display:block;">comma separated — reads like a sentence, random order, no back-to-back repeats</small>
+      </div>
+    </div>
+
+    <div class="ctrl">
+      <label>Color</label>
+      <select id="color-mode">
+        <option value="full">Full RGB</option>
+        <option value="green">Matrix green</option>
+        <option value="amber">Amber</option>
+        <option value="cyan">Cyber cyan</option>
+        <option value="white">Mono white</option>
+      </select>
+    </div>
+
+    <div class="ctrl">
+      <label>Render mode</label>
+      <select id="render-mode">
+        <option value="normal">Normal</option>
+        <option value="edge">Edge detection</option>
+      </select>
+    </div>
+
+    <!-- background removal — only relevant for webcam/call -->
+    <div class="ctrl" id="bg-ctrl" style="display:none">
+      <label>Background</label>
+      <select id="bg-mode">
+        <option value="off">Keep background</option>
+        <option value="remove">Remove (person only)</option>
+      </select>
+    </div>
+
+    <div class="ctrl" id="cam-flip-ctrl" style="display:none">
+      <label>Camera</label>
+      <select id="cam-facing">
+        <option value="user">Front (selfie)</option>
+        <option value="environment">Rear</option>
+      </select>
+    </div>
+
+  </div>
+
+  <div class="btns">
+    <button class="accent" id="play-btn" disabled>▶ Play</button>
+    <button id="pause-btn" disabled>⏸ Pause</button>
+    <button id="stop-btn" disabled>⏹ Stop</button>
+    <div class="btns-spacer" style="flex:1"></div>
+    <div class="export-group">
+      <button id="snap-btn" disabled>📷 Frame</button>
+      <button id="gif-start-btn" disabled>⏺ GIF</button>
+      <button id="gif-stop-btn" class="danger" style="display:none">⏹ Save GIF</button>
+      <button id="rec-start-btn" disabled title="Record WebM video with audio">🎬 Record</button>
+      <button id="rec-stop-btn" class="danger" style="display:none">⏹ Save video</button>
+    </div>
+  </div>
+</div>
+
+<div id="status">
+  <span class="dot" id="dot"></span>
+  <span id="status-txt">Pick a video, tap Webcam, or start a Call.</span>
+</div>
+
+<div id="player-wrap">
+  <div id="placeholder">
+    <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="2" y="2" width="20" height="20" rx="3"/><polygon points="10 8 16 12 10 16 10 8"/>
+    </svg>
+    No source loaded
+  </div>
+  <canvas id="render-canvas" style="display:none"></canvas>
+  <span id="rec-badge">● REC</span>
+  <span id="call-badge">📡 LIVE CALL</span>
+
+  <!-- remote peer's ascii feed shown as small picture-in-picture during a call -->
+  <div id="remote-pip">
+    <span class="pip-label">them</span>
+    <canvas id="remote-canvas"></canvas>
+  </div>
+</div>
+
+<div class="prog-wrap">
+  <input type="range" id="progress" min="0" max="1000" value="0" disabled />
+  <span class="time" id="time-disp">0:00 / 0:00</span>
+</div>
+
+<video id="vid" playsinline preload="auto"></video>
+<video id="cam-video" playsinline autoplay muted></video>
+<video id="remote-video" playsinline autoplay></video>
+<canvas id="sample-canvas"></canvas>
+
+<footer>
+  <span>built for fun by</span>
+  <strong>USAMA GULZAR</strong>
+  <span class="sep">·</span>
+  <a href="mailto:ugseecs@gmail.com">ugseecs@gmail.com</a>
+</footer>
+
+<!-- call setup modal -->
+<div id="call-modal-overlay">
+  <div id="call-modal" style="position:relative">
+    <button id="call-modal-close">✕</button>
+    <div id="call-modal-body"></div>
+  </div>
+</div>
+
+<!-- inline GIF encoder — no CDN, no workers, works on file://
+     GIF LZW algorithm originally from jsgif by antimatter15 (MIT)
+     color quantization (median cut) inspired by gif.js by jnordberg (MIT)
+     rewritten from scratch to be self-contained with no dependencies -->
+<script>
+class GifEncoder {
+  constructor(w, h, opts = {}) {
+    this.w       = w;
+    this.h       = h;
+    this.delay   = opts.delay || 4;  // centiseconds per frame (GIF spec = 1/100s)
+    this.repeat  = opts.repeat ?? 0; // 0 = loop forever
+    this.quality = opts.quality || 10;
+    this.frames  = [];
+  }
+
+  addFrame(ctx) {
+    const imgData = ctx.getImageData(0, 0, this.w, this.h);
+    this.frames.push(new Uint8ClampedArray(imgData.data));
+  }
+
+  encode() {
+    const chunks = [];
+    const write  = arr => chunks.push(arr);
+
+    write(this._str('GIF89a'));
+    write(this._word(this.w));
+    write(this._word(this.h));
+    write([0x00, 0x00, 0x00]);
+
+    if (this.repeat !== null) {
+      write(this._str('\x21\xFF\x0B'));
+      write(this._str('NETSCAPE2.0'));
+      write([0x03, 0x01]);
+      write(this._word(this.repeat));
+      write([0x00]);
+    }
+
+    for (const pixels of this.frames) {
+      const { palette, indexed } = this._quantize(pixels, 256);
+      const palSize = Math.max(2, palette.length);
+      const palBits = Math.ceil(Math.log2(palSize)) || 1;
+      const palLen  = 1 << palBits;
+
+      const fullPal = new Uint8Array(palLen * 3);
+      for (let i = 0; i < palette.length; i++) {
+        fullPal[i*3] = palette[i][0]; fullPal[i*3+1] = palette[i][1]; fullPal[i*3+2] = palette[i][2];
+      }
+
+      write([0x21, 0xF9, 0x04, 0x00]);
+      write(this._word(this.delay));
+      write([0x00, 0x00]);
+      write([0x2C]);
+      write(this._word(0)); write(this._word(0));
+      write(this._word(this.w)); write(this._word(this.h));
+      write([0x80 | (palBits - 1)]);
+      write(fullPal);
+
+      const lzwMin    = Math.max(2, palBits);
+      const compressed = this._lzw(indexed, lzwMin, palLen);
+      write([lzwMin]);
+
+      let off = 0;
+      while (off < compressed.length) {
+        const chunk = compressed.slice(off, off + 255);
+        write([chunk.length]);
+        write(chunk);
+        off += 255;
+      }
+      write([0x00]);
+    }
+
+    write(this._str('\x3B'));
+
+    const total = chunks.reduce((s, c) => s + c.length, 0);
+    const out   = new Uint8Array(total);
+    let pos = 0;
+    for (const c of chunks) { for (let i = 0; i < c.length; i++) out[pos++] = c[i]; }
+    return new Blob([out], { type: 'image/gif' });
+  }
+
+  _str(s) { return s.split('').map(c => c.charCodeAt(0)); }
+  _word(n) { return [n & 0xFF, (n >> 8) & 0xFF]; }
+
+  _quantize(pixels, maxColors) {
+    const n = pixels.length / 4;
+    const colorMap = new Map();
+    for (let i = 0; i < n; i++) {
+      const key = (pixels[i*4] << 16) | (pixels[i*4+1] << 8) | pixels[i*4+2];
+      colorMap.set(key, (colorMap.get(key) || 0) + 1);
+    }
+    let palette;
+    if (colorMap.size <= maxColors) {
+      palette = [...colorMap.keys()].map(k => [(k>>16)&255,(k>>8)&255,k&255]);
+    } else {
+      const samples = [];
+      const step = Math.max(1, Math.floor(n / (maxColors * this.quality)));
+      for (let i = 0; i < n; i += step) samples.push([pixels[i*4], pixels[i*4+1], pixels[i*4+2]]);
+      palette = this._medianCut(samples, maxColors);
+    }
+    const cache = new Map();
+    const indexed = new Uint8Array(n);
+    for (let i = 0; i < n; i++) {
+      const key = (pixels[i*4] << 16) | (pixels[i*4+1] << 8) | pixels[i*4+2];
+      let idx = cache.get(key);
+      if (idx === undefined) { idx = this._nearest(pixels[i*4], pixels[i*4+1], pixels[i*4+2], palette); cache.set(key, idx); }
+      indexed[i] = idx;
+    }
+    return { palette, indexed };
+  }
+
+  _medianCut(samples, maxColors) {
+    let buckets = [samples];
+    while (buckets.length < maxColors) {
+      let maxRange = -1, maxIdx = 0;
+      for (let i = 0; i < buckets.length; i++) { const r = this._range(buckets[i]); if (r > maxRange) { maxRange = r; maxIdx = i; } }
+      if (maxRange === 0) break;
+      const split = this._split(buckets[maxIdx]);
+      buckets.splice(maxIdx, 1, split[0], split[1]);
+    }
+    return buckets.map(b => this._avg(b));
+  }
+
+  _range(b) {
+    let minR=255,maxR=0,minG=255,maxG=0,minB=255,maxB=0;
+    for (const [r,g,bl] of b) { if(r<minR)minR=r;if(r>maxR)maxR=r;if(g<minG)minG=g;if(g>maxG)maxG=g;if(bl<minB)minB=bl;if(bl>maxB)maxB=bl; }
+    return Math.max(maxR-minR,maxG-minG,maxB-minB);
+  }
+
+  _split(bucket) {
+    let minR=255,maxR=0,minG=255,maxG=0,minB=255,maxB=0;
+    for (const [r,g,b] of bucket) { if(r<minR)minR=r;if(r>maxR)maxR=r;if(g<minG)minG=g;if(g>maxG)maxG=g;if(b<minB)minB=b;if(b>maxB)maxB=b; }
+    const axis = (maxR-minR)>=(maxG-minG)&&(maxR-minR)>=(maxB-minB)?0:(maxG-minG)>=(maxB-minB)?1:2;
+    bucket.sort((a,b)=>a[axis]-b[axis]);
+    const mid = bucket.length>>1;
+    return [bucket.slice(0,mid),bucket.slice(mid)];
+  }
+
+  _avg(b) {
+    let r=0,g=0,bl=0;
+    for(const c of b){r+=c[0];g+=c[1];bl+=c[2];}
+    return [Math.round(r/b.length),Math.round(g/b.length),Math.round(bl/b.length)];
+  }
+
+  _nearest(r,g,b,palette) {
+    let best=0,bestD=Infinity;
+    for(let i=0;i<palette.length;i++){const dr=r-palette[i][0],dg=g-palette[i][1],db=b-palette[i][2];const d=dr*dr+dg*dg+db*db;if(d<bestD){bestD=d;best=i;}}
+    return best;
+  }
+
+  _lzw(indexed, minCodeSize, numColors) {
+    const clearCode = 1 << minCodeSize;
+    const eofCode   = clearCode + 1;
+    let codeSize    = minCodeSize + 1;
+    let nextCode    = eofCode + 1;
+    const bits      = [];
+    const table     = new Map();
+
+    const writeBits = (code, size) => { for(let i=0;i<size;i++) bits.push((code>>i)&1); };
+
+    const initTable = () => {
+      table.clear();
+      for(let i=0;i<clearCode;i++) table.set(String(i),i);
+      nextCode = eofCode+1; codeSize = minCodeSize+1;
+    };
+
+    initTable();
+    writeBits(clearCode, codeSize);
+    let prefix = String(indexed[0]);
+
+    for(let i=1;i<indexed.length;i++){
+      const curr = String(indexed[i]);
+      const key  = prefix+','+curr;
+      if(table.has(key)){prefix=key;}
+      else{
+        writeBits(table.get(prefix),codeSize);
+        if(nextCode<4096){table.set(key,nextCode++);if(nextCode>(1<<codeSize)&&codeSize<12)codeSize++;}
+        else{writeBits(clearCode,codeSize);initTable();}
+        prefix=curr;
+      }
+    }
+
+    writeBits(table.get(prefix),codeSize);
+    writeBits(eofCode,codeSize);
+
+    const bytes=[];
+    for(let i=0;i<bits.length;i+=8){let byte=0;for(let b=0;b<8&&i+b<bits.length;b++)byte|=bits[i+b]<<b;bytes.push(byte);}
+    return bytes;
+  }
+}
+</script>
+
+<script>
+// ascii video player + webcam + calling
+// what started as "make a video player" turned into a whole telecom company lol
+
+const CHARS = {
+  dense:   " .'`^\",:;Il!i><~+_-?][}{1)(|\\/tfjrxnuvczXYUJCLQ0OZmwqpdbkhao*#MW&8%B@$",
+  classic: " .:-=+*#%@",
+  blocks:  " \u2591\u2592\u2593\u2588",
+  minimal: " :+#@",
+};
+
+// dom refs
+const fileInput      = document.getElementById('file-input');
+const dropZone       = document.getElementById('drop-zone');
+const camBtn         = document.getElementById('cam-btn');
+const callBtn        = document.getElementById('call-btn');
+const camFacingCtrl  = document.getElementById('cam-flip-ctrl');
+const camFacingSel   = document.getElementById('cam-facing');
+const bgCtrl         = document.getElementById('bg-ctrl');
+const bgModeSel      = document.getElementById('bg-mode');
+const speedCtrl      = document.getElementById('speed-ctrl');
+const colsSlider     = document.getElementById('cols');
+const colsVal        = document.getElementById('cols-val');
+const speedSlider    = document.getElementById('speed');
+const speedVal       = document.getElementById('speed-val');
+const fpsCap         = document.getElementById('fps-cap');
+const charSetSel     = document.getElementById('char-set');
+const customCharsWrap= document.getElementById('custom-chars-wrap');
+const customWordWrap = document.getElementById('custom-word-wrap');
+const customCharsIn  = document.getElementById('custom-chars-input');
+const customWordIn   = document.getElementById('custom-word-input');
+const colorSel       = document.getElementById('color-mode');
+const renderModeSel  = document.getElementById('render-mode');
+const playBtn        = document.getElementById('play-btn');
+const pauseBtn       = document.getElementById('pause-btn');
+const stopBtn        = document.getElementById('stop-btn');
+const snapBtn        = document.getElementById('snap-btn');
+const gifStartBtn    = document.getElementById('gif-start-btn');
+const gifStopBtn     = document.getElementById('gif-stop-btn');
+const recStartBtn    = document.getElementById('rec-start-btn');
+const recStopBtn     = document.getElementById('rec-stop-btn');
+const statusDiv      = document.getElementById('status');
+const statusTxt      = document.getElementById('status-txt');
+const dot             = document.getElementById('dot');
+const playerWrap      = document.getElementById('player-wrap');
+const renderCanvas    = document.getElementById('render-canvas');
+const placeholder     = document.getElementById('placeholder');
+const vid              = document.getElementById('vid');         // file video
+const camVid           = document.getElementById('cam-video');   // local webcam
+const remoteVid        = document.getElementById('remote-video'); // incoming call video
+const sampleCvs        = document.getElementById('sample-canvas');
+const progressBar      = document.getElementById('progress');
+const timeDisp          = document.getElementById('time-disp');
+const recBadge          = document.getElementById('rec-badge');
+const callBadge         = document.getElementById('call-badge');
+const remotePip         = document.getElementById('remote-pip');
+const remoteCanvas      = document.getElementById('remote-canvas');
+const callModalOverlay  = document.getElementById('call-modal-overlay');
+const callModalBody     = document.getElementById('call-modal-body');
+const callModalClose    = document.getElementById('call-modal-close');
+
+const rCtx = renderCanvas.getContext('2d');
+const sCtx = sampleCvs.getContext('2d', { willReadFrequently: true });
+const remoteCtx = remoteCanvas.getContext('2d');
+
+// ---- state ----
+let rafId       = null;
+let running     = false;
+let lastT       = 0;
+
+// gif state
+let gifRecorder = null;
+let isRecording = false;
+let gifFrames   = 0;
+
+// native video recording state (MediaRecorder)
+let mediaRecorder   = null;
+let recordedChunks  = [];
+let isVideoRecording = false;
+
+// webcam state
+let camMode    = false;  // true = reading from webcam
+let camStream  = null;
+
+// call state
+let callMode      = false;
+let peer           = null;  // PeerJS instance
+let activeCall      = null;  // current PeerJS MediaConnection
+let myCallCode      = null;
+let peerLibLoaded    = false;
+
+// segmentation state (mediapipe selfie segmentation)
+let segmenter        = null;
+let segmenterLoading  = false;
+let segmentMask       = null; // Float32Array category mask from last run, reused each frame
+
+// word grid state
+let wordGrid     = null;
+let wordGridCols = 0;
+let wordGridRows = 0;
+
+// ---- helpers ----
+
+const fmt = s => { s=Math.floor(s||0); return `${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`; };
+
+const setStatus = (msg, type='') => { statusTxt.textContent=msg; statusDiv.className=type; };
+
+const setBtns = on => {
+  // gifStopBtn/recStopBtn excluded — they manage their own enable state
+  [playBtn, pauseBtn, stopBtn, progressBar, snapBtn, gifStartBtn, recStartBtn].forEach(el => el.disabled = !on);
+};
+
+// which video element are we currently reading frames from
+const activeSource = () => callMode ? camVid : (camMode ? camVid : vid);
+
+// is the current source a "live" feed (webcam or call) vs a seekable file
+const isLiveSource = () => camMode || callMode;
+
+// ---- word grid: sentence-like, random order, no consecutive repeats ----
+
+function buildWordGrid(cols, rows) {
+  const raw   = customWordIn.value.trim() || 'HELLO, WORLD';
+  const words = raw.split(',').map(w=>w.trim()).filter(w=>w.length>0);
+  if (!words.length) words.push('BSCS');
+
+  const totalCells = cols * rows;
+  const stream     = [];
+  let lastWord      = null;
+
+  while (stream.length < totalCells + 20) {
+    let word;
+    if (words.length === 1) {
+      word = words[0];
+    } else {
+      do { word = words[Math.floor(Math.random()*words.length)]; }
+      while (word === lastWord);
+    }
+    lastWord = word;
+    for (const ch of word) stream.push(ch);
+    stream.push(' ');
+  }
+
+  const grid = new Array(totalCells);
+  for (let i = 0; i < totalCells; i++) grid[i] = stream[i];
+
+  wordGrid=grid; wordGridCols=cols; wordGridRows=rows;
+}
+
+// ---- controls wiring ----
+
+charSetSel.addEventListener('change', () => {
+  customCharsWrap.classList.toggle('show', charSetSel.value==='custom_chars');
+  customWordWrap.classList.toggle('show',  charSetSel.value==='custom_word');
+});
+
+colsSlider.addEventListener('input', updateColsDisplay);
+
+function updateColsDisplay() {
+  const C   = parseInt(colsSlider.value);
+  const src = activeSource();
+  const vw  = src.videoWidth, vh = src.videoHeight;
+  colsVal.textContent = vw > 0 ? `${C} × ${calcRows(C,vw,vh)}` : `${C} × —`;
+}
+
+function calcRows(C, vw, vh) { return Math.max(4, Math.round(C*(vh/vw)*0.52)); }
+
+speedSlider.addEventListener('input', () => {
+  const s = parseFloat(speedSlider.value);
+  speedVal.textContent = `${s}×`;
+  if (!isLiveSource() && vid.readyState>=1) vid.playbackRate = s;
+});
+
+customWordIn.addEventListener('input', () => { wordGrid=null; });
+
+bgModeSel.addEventListener('change', () => {
+  if (bgModeSel.value === 'remove') loadSegmenter();
+});
+
+// ---- drag & drop (desktop only) ----
+
+const isTouch = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
+
+if (!isTouch) {
+  dropZone.addEventListener('dragover', e=>{ e.preventDefault(); dropZone.classList.add('over'); });
+  dropZone.addEventListener('dragleave', ()=>dropZone.classList.remove('over'));
+  dropZone.addEventListener('drop', e=>{
+    e.preventDefault(); dropZone.classList.remove('over');
+    const f = e.dataTransfer.files[0];
+    if (f && f.type.startsWith('video/')) loadFile(f);
+    else setStatus('That doesnt look like a video file bro','err');
+  });
+} else {
+  dropZone.querySelector('p').textContent = 'Tap to pick a video from your files';
+}
+
+fileInput.addEventListener('change', ()=>{ if(fileInput.files[0]) loadFile(fileInput.files[0]); });
+
+function loadFile(file) {
+  stopCam();
+  stopCall();
+  stopRender();
+  vid.removeAttribute('crossorigin');
+  vid.src = URL.createObjectURL(file);
+  vid.load();
+  setStatus(`Loading: ${file.name}...`);
+  showPlaceholder('Loading...');
+  resetModeUI();
+}
+
+// reset all the mode-specific UI bits back to "file" defaults
+function resetModeUI() {
+  camMode = false; callMode = false;
+  playerWrap.classList.remove('cam-mode','call-mode');
+  speedCtrl.classList.remove('hidden');
+  bgCtrl.style.display = 'none';
+  camFacingCtrl.style.display = 'none';
+  callBadge.style.display = 'none';
+  remotePip.style.display = 'none';
+  camBtn.classList.remove('active');
+  callBtn.classList.remove('active');
+}
+
+// ---- file video events ----
+
+vid.addEventListener('loadedmetadata', ()=>{
+  progressBar.max   = Math.floor(vid.duration*10);
+  progressBar.value = 0;
+  vid.playbackRate  = parseFloat(speedSlider.value);
+  setBtns(true);
+  timeDisp.textContent = `0:00 / ${fmt(vid.duration)}`;
+  updateColsDisplay();
+});
+
+vid.addEventListener('loadeddata', ()=>{
+  const C=parseInt(colsSlider.value), R=calcRows(C,vid.videoWidth,vid.videoHeight);
+  setStatus(`Ready — ${fmt(vid.duration)}  ·  ${vid.videoWidth}×${vid.videoHeight}  ·  ${C}×${R} chars`,'ok');
+  placeholder.style.display='none';
+  renderCanvas.style.display='block';
+  drawFrame();
+});
+
+vid.addEventListener('error', ()=>{
+  setStatus('Cannot read this file — try mp4 or webm instead','err');
+  showPlaceholder('Error loading video');
+});
+
+vid.addEventListener('ended', ()=>{ stopRender(); setStatus('Done playing.'); dot.classList.remove('on'); });
+
+vid.addEventListener('timeupdate', ()=>{
+  if(isNaN(vid.duration)) return;
+  progressBar.value = Math.floor(vid.currentTime*10);
+  timeDisp.textContent = `${fmt(vid.currentTime)} / ${fmt(vid.duration)}`;
+});
+
+progressBar.addEventListener('input', ()=>{
+  if(!isNaN(vid.duration)){ vid.currentTime=progressBar.value/10; if(!running) drawFrame(); }
+});
+
+// ---- transport (works for file, webcam, and call) ----
+
+playBtn.addEventListener('click', ()=>{
+  if (!isLiveSource()) vid.play();
+  running=true; startLoop();
+  if (callMode)      { setStatus('On call 📡','call'); dot.classList.add('on','call'); dot.classList.remove('cam'); }
+  else if (camMode)  { setStatus('Webcam live 🟣','cam'); dot.classList.add('on','cam'); dot.classList.remove('call'); }
+  else                { setStatus('Playing...','ok'); dot.classList.add('on'); dot.classList.remove('cam','call'); }
+});
+
+pauseBtn.addEventListener('click', ()=>{
+  if (!isLiveSource()) vid.pause();
+  running=false;
+  if(rafId){ cancelAnimationFrame(rafId); rafId=null; }
+  dot.classList.remove('on','cam','call');
+  setStatus(isLiveSource() ? 'Paused (feed still connected).' : 'Paused.');
+});
+
+stopBtn.addEventListener('click', ()=>{
+  if (callMode) { stopCall(); }
+  else if (camMode) { stopCam(); }
+  else {
+    vid.pause(); vid.currentTime=0;
+    stopRender(); drawFrame();
+    setStatus('Stopped.');
+  }
+});
+
+function stopRender() {
+  running=false;
+  if(rafId){ cancelAnimationFrame(rafId); rafId=null; }
+  dot.classList.remove('on','cam','call');
+}
+
+// canvas fillText instead of innerHTML spans — way faster, no DOM thrashing
+function startLoop() {
+  if(rafId) cancelAnimationFrame(rafId);
+  const loop = ts => {
+    if(!running) return;
+    const cap = parseInt(fpsCap.value);
+    if(ts-lastT >= 1000/cap){ lastT=ts; drawFrame(); }
+    rafId = requestAnimationFrame(loop);
+  };
+  rafId = requestAnimationFrame(loop);
+}
+
+// ============================================================
+// WEBCAM
+// ============================================================
+
+camBtn.addEventListener('click', async ()=>{
+  if (camMode) { stopCam(); return; }
+  if (callMode) stopCall(); // cant be in both modes
+  await startCam();
+});
+
+camFacingSel.addEventListener('change', async ()=>{
+  if (camMode || callMode) await restartCamStream();
+});
+
+async function getCamStream(facing) {
+  return navigator.mediaDevices.getUserMedia({
+    video: { facingMode: facing, width: { ideal: 1280 }, height: { ideal: 720 } },
+    audio: callMode, // only grab mic audio when on a call, webcam-only mode doesnt need it
+  });
+}
+
+async function restartCamStream() {
+  if (camStream) { camStream.getTracks().forEach(t=>t.stop()); camStream=null; }
+  camStream = await getCamStream(camFacingSel.value);
+  camVid.srcObject = camStream;
+  await camVid.play();
+
+  // if on a call, swap the outgoing track on the active connection too
+  if (callMode && activeCall && activeCall.peerConnection) {
+    const newTrack = camStream.getVideoTracks()[0];
+    const sender = activeCall.peerConnection.getSenders().find(s => s.track && s.track.kind === 'video');
+    if (sender) sender.replaceTrack(newTrack);
+  }
+}
+
+async function startCam() {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    setStatus('Camera not supported in this browser :/','err');
+    return;
+  }
+
+  if (camStream) { camStream.getTracks().forEach(t=>t.stop()); camStream=null; }
+  stopRender();
+  setStatus('Requesting camera...','cam');
+
+  try {
+    camStream = await getCamStream(camFacingSel.value);
+    camVid.srcObject = camStream;
+    await camVid.play();
+
+    await new Promise(res => {
+      if (camVid.videoWidth > 0) { res(); return; }
+      camVid.addEventListener('loadedmetadata', res, { once: true });
+    });
+
+    camMode = true;
+    camBtn.classList.add('active');
+    playerWrap.classList.add('cam-mode');
+    speedCtrl.classList.add('hidden');
+    bgCtrl.style.display        = '';
+    camFacingCtrl.style.display = '';
+
+    progressBar.value    = 0;
+    progressBar.disabled = true;
+    timeDisp.textContent = 'Live';
+
+    placeholder.style.display  = 'none';
+    renderCanvas.style.display = 'block';
+
+    setBtns(true);
+    progressBar.disabled = true;
+
+    running=true;
+    startLoop();
+
+    dot.classList.add('on','cam');
+    setStatus('Webcam live 🟣','cam');
+    updateColsDisplay();
+
+  } catch(err) {
+    handleCamError(err);
+  }
+}
+
+function handleCamError(err) {
+  if (err.name === 'NotFoundError' || err.name === 'DevicesNotFoundError') {
+    setStatus('No camera found on this device :/','err');
+  } else if (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError') {
+    setStatus('Camera permission denied — check browser settings','err');
+  } else if (err.name === 'NotReadableError') {
+    setStatus('Camera is already in use by another app','err');
+  } else {
+    setStatus(`Camera error: ${err.message}`,'err');
+  }
+  camMode = false;
+  camBtn.classList.remove('active');
+}
+
+function stopCam() {
+  if (camStream) { camStream.getTracks().forEach(t=>t.stop()); camStream=null; }
+  camVid.srcObject = null;
+  camMode = false;
+  camBtn.classList.remove('active');
+  playerWrap.classList.remove('cam-mode');
+  speedCtrl.classList.remove('hidden');
+  bgCtrl.style.display = 'none';
+  camFacingCtrl.style.display = 'none';
+  segmentMask = null;
+  stopRender();
+  progressBar.disabled = false;
+  timeDisp.textContent = '0:00 / 0:00';
+  showPlaceholder('Webcam stopped');
+  setStatus('Camera stopped.');
+}
+
+// ============================================================
+// BACKGROUND REMOVAL — mediapipe selfie segmentation
+// runs locally in-browser, no data leaves the device
+// official google docs: https://ai.google.dev/edge/mediapipe/solutions/vision/image_segmenter
+// ============================================================
+
+async function loadSegmenter() {
+  if (segmenter || segmenterLoading) return;
+  if (typeof ImageSegmenter === 'undefined' || typeof FilesetResolver === 'undefined') {
+    setStatus('Segmentation library not loaded — check connection','err');
+    bgModeSel.value = 'off';
+    return;
+  }
+
+  segmenterLoading = true;
+  setStatus('Loading background removal model...', camMode?'cam':'call');
+
+  try {
+    const vision = await FilesetResolver.forVisionTasks(
+      'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm'
+    );
+    segmenter = await ImageSegmenter.createFromOptions(vision, {
+      baseOptions: {
+        modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_segmenter/float16/latest/selfie_segmenter.tflite',
+        delegate: 'GPU',
+      },
+      runningMode: 'VIDEO',
+      outputCategoryMask: true,
+      outputConfidenceMasks: false,
+    });
+    setStatus('Background removal ready', camMode?'cam':'call');
+  } catch(e) {
+    console.warn('segmenter failed to load:', e);
+    setStatus('Background removal failed to load (offline?)','err');
+    bgModeSel.value = 'off';
+  }
+  segmenterLoading = false;
+}
+
+// runs the segmenter on the current video frame, stores result in segmentMask
+// category mask: 0 = background, 1 = person (for the selfie_segmenter model)
+function runSegmentation(videoEl) {
+  if (!segmenter) return null;
+  try {
+    const result = segmenter.segmentForVideo(videoEl, performance.now());
+    const mask   = result.categoryMask;
+    if (!mask) return null;
+    const data = mask.getAsFloat32Array();
+    mask.close(); // mediapipe masks need explicit cleanup or they leak GPU memory
+    return data;
+  } catch(e) {
+    return null;
+  }
+}
+
+// ============================================================
+// MAIN DRAW LOOP
+// ============================================================
+
+function drawFrame() {
+  const src = activeSource();
+  if (!src || src.readyState < 2) return;
+
+  const cols     = parseInt(colsSlider.value);
+  const rows     = calcRows(cols, src.videoWidth, src.videoHeight);
+  const edgeMode = renderModeSel.value==='edge';
+  const cm       = colorSel.value;
+  const charMode = charSetSel.value;
+  const removeBg = (camMode || callMode) && bgModeSel.value === 'remove' && segmenter;
+
+  // selfie cam should mirror — feels natural, like looking in a mirror
+  const mirror = (camMode || callMode) && camFacingSel.value==='user';
+
+  let cset;
+  if      (charMode==='custom_chars') { cset=customCharsIn.value.trim()||CHARS.dense; if(cset[0]!==' ')cset=' '+cset; }
+  else if (charMode==='custom_word')  { cset=null; }
+  else                                { cset=CHARS[charMode]||CHARS.dense; }
+
+  if (charMode==='custom_word') {
+    if (!wordGrid||wordGridCols!==cols||wordGridRows!==rows) buildWordGrid(cols,rows);
+  }
+
+  // run segmentation at full video resolution BEFORE downscaling
+  // (running it on the tiny sample canvas would be too low-res to be useful)
+  let maskFull = null;
+  if (removeBg) {
+    maskFull = runSegmentation(src); // Float32Array sized videoWidth*videoHeight
+  }
+
+  sampleCvs.width=cols; sampleCvs.height=rows;
+
+  if (mirror) {
+    sCtx.save();
+    sCtx.translate(cols,0); sCtx.scale(-1,1);
+    sCtx.drawImage(src,0,0,cols,rows);
+    sCtx.restore();
+  } else {
+    sCtx.drawImage(src,0,0,cols,rows);
+  }
+
+  let pixels;
+  try {
+    pixels = sCtx.getImageData(0,0,cols,rows).data;
+  } catch(e) {
+    setStatus('Cannot read this source','err');
+    return;
+  }
+
+  // if we have a segmentation mask, zero out background pixels
+  // before any char/color logic runs — background just becomes pure black
+  // which maps to a space character automatically (lum=0)
+  if (maskFull) {
+    const vw = src.videoWidth, vh = src.videoHeight;
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        // map downscaled cell back to full-res mask coordinates
+        let sampleC = c;
+        if (mirror) sampleC = cols - 1 - c; // undo the mirror to read correct mask pixel
+        const fx = Math.floor((sampleC / cols) * vw);
+        const fy = Math.floor((r    / rows) * vh);
+        const maskIdx = fy * vw + fx;
+        const isPerson = maskFull[maskIdx] > 0.5; // category 1 = person for this model
+
+        if (!isPerson) {
+          const pi = (r*cols+c)*4;
+          pixels[pi] = pixels[pi+1] = pixels[pi+2] = 0; // zero out — becomes black/space
+        }
+      }
+    }
+  }
+
+  if (edgeMode) pixels = sobelFilter(pixels,cols,rows);
+
+  const wrapW    = playerWrap.clientWidth || 960;
+  const fontSize = Math.max(4, Math.floor(wrapW/cols));
+  const lineH    = fontSize;
+
+  renderCanvas.width  = cols * Math.ceil(fontSize*0.6);
+  renderCanvas.height = rows * lineH;
+
+  rCtx.fillStyle = '#000';
+  rCtx.fillRect(0,0,renderCanvas.width,renderCanvas.height);
+  rCtx.font = `${fontSize}px "Courier New", monospace`;
+  rCtx.textBaseline = 'top';
+  const charW = renderCanvas.width/cols;
+
+  for (let r=0; r<rows; r++) {
+    for (let c=0; c<cols; c++) {
+      const i  = (r*cols+c)*4;
+      const pr = pixels[i], pg = pixels[i+1], pb = pixels[i+2];
+      const lum = 0.299*pr + 0.587*pg + 0.114*pb;
+
+      let ch;
+      if (charMode==='custom_word') {
+        ch = wordGrid[r*cols+c]||' ';
+        // background-removed cells should stay blank even in word mode
+        if (removeBg && lum < 2) ch = ' ';
+      } else {
+        ch = cset[Math.floor((lum/255)*(cset.length-1))]||' ';
+      }
+
+      if (ch===' ') continue;
+
+      let color;
+      if      (cm==='full')  color=`rgb(${pr},${pg},${pb})`;
+      else if (cm==='green') { const v=Math.round(lum); color=`rgb(0,${v},0)`; }
+      else if (cm==='amber') { const v=Math.round(lum); color=`rgb(${v},${Math.round(v*.72)},0)`; }
+      else if (cm==='cyan')  { const v=Math.round(lum); color=`rgb(0,${v},${v})`; }
+      else                   { const v=Math.round(lum); color=`rgb(${v},${v},${v})`; }
+
+      rCtx.fillStyle = color;
+      rCtx.fillText(ch, c*charW, r*lineH);
+    }
+  }
+
+  if (isRecording && gifRecorder) {
+    gifRecorder.addFrame(rCtx);
+    gifFrames++;
+    recBadge.textContent = `● REC  ${gifFrames}f`;
+  }
+}
+
+// sobel edge detection — checks brightness diff between neighbors
+function sobelFilter(pixels, w, h) {
+  const gray = new Float32Array(w*h);
+  for(let i=0;i<w*h;i++){ const p=i*4; gray[i]=0.299*pixels[p]+0.587*pixels[p+1]+0.114*pixels[p+2]; }
+  const out = new Uint8ClampedArray(pixels.length);
+  for(let y=1;y<h-1;y++){
+    for(let x=1;x<w-1;x++){
+      const idx=y*w+x;
+      const tl=gray[idx-w-1],tc=gray[idx-w],tr=gray[idx-w+1];
+      const ml=gray[idx-1],                  mr=gray[idx+1];
+      const bl=gray[idx+w-1],bc=gray[idx+w],br=gray[idx+w+1];
+      const gx=-tl+tr-2*ml+2*mr-bl+br;
+      const gy=-tl-2*tc-tr+bl+2*bc+br;
+      const mag=Math.min(255,Math.sqrt(gx*gx+gy*gy));
+      const pi=idx*4, boost=mag/255;
+      out[pi  ]=Math.min(255,pixels[pi  ]+mag*boost);
+      out[pi+1]=Math.min(255,pixels[pi+1]+mag*boost);
+      out[pi+2]=Math.min(255,pixels[pi+2]+mag*boost);
+      out[pi+3]=255;
+    }
+  }
+  return out;
+}
+
+// ============================================================
+// EXPORT: PNG snapshot
+// ============================================================
+
+snapBtn.addEventListener('click', ()=>{
+  if(renderCanvas.style.display==='none') return;
+  if(!isLiveSource()) drawFrame();
+  const link = document.createElement('a');
+  link.download = `ascii-frame-${Date.now()}.png`;
+  link.href = renderCanvas.toDataURL('image/png');
+  link.click();
+  setStatus('Frame saved!','ok');
+  setTimeout(()=>setStatus(running?(camMode?'Webcam live 🟣':'Playing...'):'Ready.',running?(camMode?'cam':'ok'):''),2000);
+});
+
+// ============================================================
+// EXPORT: GIF recording (inline encoder, no deps)
+// ============================================================
+
+gifStartBtn.addEventListener('click', ()=>{
+  const fps = parseInt(fpsCap.value);
+  gifRecorder = new GifEncoder(renderCanvas.width, renderCanvas.height, {
+    delay:   Math.round(100/fps),
+    repeat:  0,
+    quality: 10,
+  });
+  isRecording=true; gifFrames=0;
+  recBadge.style.display='flex'; recBadge.textContent='● REC';
+  gifStopBtn.style.display='inline-flex'; gifStopBtn.disabled=false;
+  gifStartBtn.style.display='none';
+  if(!running){ if(!isLiveSource()) vid.play(); running=true; startLoop(); dot.classList.add('on'); }
+  setStatus('Recording GIF...  (hit Stop & save when done)','ok');
+});
+
+gifStopBtn.addEventListener('click', ()=>{
+  isRecording=false;
+  gifStopBtn.disabled=true;
+  recBadge.textContent='● Encoding...';
+  setStatus(`Encoding ${gifFrames} frames... hang on`,'ok');
+  setTimeout(()=>{
+    try {
+      const blob = gifRecorder.encode();
+      const url  = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.download=`ascii-video-${Date.now()}.gif`;
+      link.href=url; link.click();
+      URL.revokeObjectURL(url);
+      setStatus('GIF saved!','ok');
+    } catch(e) {
+      setStatus('GIF encoding failed: '+e.message,'err');
+      console.error(e);
+    }
+    gifRecorder=null; gifFrames=0;
+    recBadge.style.display='none';
+    gifStopBtn.style.display='none';
+    gifStartBtn.style.display='inline-flex';
+    setTimeout(()=>setStatus('Ready.'),3000);
+  },50);
+});
+
+// ============================================================
+// EXPORT: native WebM video recording via MediaRecorder
+// way better than gif - real fps, real colors, and audio support
+// canvas.captureStream() turns our render canvas into a live video track
+// ============================================================
+
+recStartBtn.addEventListener('click', async ()=>{
+  if (!renderCanvas.captureStream) {
+    setStatus('MediaRecorder not supported in this browser :/','err');
+    return;
+  }
+
+  const fps = parseInt(fpsCap.value);
+  const canvasStream = renderCanvas.captureStream(fps);
+
+  // if we have a file with audio, or a live mic (webcam/call), merge that
+  // audio track into the recording stream alongside the canvas video track
+  let audioTrack = null;
+  if (!isLiveSource() && vid.captureStream) {
+    // file video - try to grab its audio track
+    try {
+      const fileStream = vid.captureStream();
+      audioTrack = fileStream.getAudioTracks()[0] || null;
+    } catch(e) { /* some browsers dont support this on <video>, thats fine */ }
+  } else if (camStream) {
+    audioTrack = camStream.getAudioTracks()[0] || null;
+  }
+
+  const tracks = [...canvasStream.getVideoTracks()];
+  if (audioTrack) tracks.push(audioTrack);
+  const finalStream = new MediaStream(tracks);
+
+  // pick a mimetype the browser actually supports
+  const mimeOptions = ['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'];
+  const mimeType = mimeOptions.find(m => MediaRecorder.isTypeSupported(m)) || 'video/webm';
+
+  recordedChunks = [];
+  mediaRecorder = new MediaRecorder(finalStream, { mimeType });
+
+  mediaRecorder.ondataavailable = e => { if (e.data.size > 0) recordedChunks.push(e.data); };
+
+  mediaRecorder.onstop = () => {
+    const blob = new Blob(recordedChunks, { type: mimeType });
+    const url  = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.download = `ascii-video-${Date.now()}.webm`;
+    link.href = url;
+    link.click();
+    URL.revokeObjectURL(url);
+    setStatus('Video saved!','ok');
+    setTimeout(()=>setStatus('Ready.'),3000);
+  };
+
+  mediaRecorder.start();
+  isVideoRecording = true;
+
+  recBadge.style.display='flex'; recBadge.textContent='● REC video';
+  recStopBtn.style.display='inline-flex'; recStopBtn.disabled=false;
+  recStartBtn.style.display='none';
+
+  if(!running){ if(!isLiveSource()) vid.play(); running=true; startLoop(); dot.classList.add('on'); }
+  setStatus(audioTrack ? 'Recording video + audio...' : 'Recording video (no audio track found)...','ok');
+});
+
+recStopBtn.addEventListener('click', ()=>{
+  if (mediaRecorder && mediaRecorder.state !== 'inactive') mediaRecorder.stop();
+  isVideoRecording = false;
+  recBadge.style.display='none';
+  recStopBtn.style.display='none';
+  recStartBtn.style.display='inline-flex';
+});
+
+// ============================================================
+// WEBRTC VIDEO CALLING — peer to peer, no backend needed
+// uses PeerJS which provides a free signaling server for the
+// handshake; once connected, video flows directly browser-to-browser
+// https://peerjs.com  (MIT license)
+// ============================================================
+
+callBtn.addEventListener('click', () => {
+  if (callMode) { stopCall(); return; }
+  if (camMode) stopCam();
+  openCallModal();
+});
+
+callModalClose.addEventListener('click', closeCallModal);
+callModalOverlay.addEventListener('click', e => { if (e.target === callModalOverlay) closeCallModal(); });
+
+function openCallModal() {
+  callModalBody.innerHTML = `
+    <h3>📡 Start a video call</h3>
+    <p>Generate a code and share it with a friend, or enter their code to join them.</p>
+    <button class="accent" id="gen-code-btn" style="width:100%;justify-content:center;margin-bottom:14px;">Generate my call code</button>
+    <p style="margin-top:18px">Got a code from someone?</p>
+    <input type="text" id="call-join-input" placeholder="ABCD12" maxlength="8" />
+    <div class="btns">
+      <button class="call-accent" id="join-call-btn" style="flex:1;justify-content:center">Join call</button>
+    </div>
+  `;
+  callModalOverlay.style.display = 'flex';
+
+  document.getElementById('gen-code-btn').addEventListener('click', generateCallCode);
+  document.getElementById('join-call-btn').addEventListener('click', () => {
+    const code = document.getElementById('call-join-input').value.trim().toUpperCase();
+    if (code) joinCall(code);
+  });
+}
+
+function closeCallModal() { callModalOverlay.style.display = 'none'; }
+
+// load peerjs lazily, only when the user actually wants to call
+async function ensurePeerLib() {
+  if (peerLibLoaded) return true;
+  if (typeof Peer !== 'undefined') { peerLibLoaded = true; return true; }
+  return new Promise(resolve => {
+    const s = document.createElement('script');
+    s.src = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';
+    s.onload = () => { peerLibLoaded = true; resolve(true); };
+    s.onerror = () => resolve(false);
+    document.head.appendChild(s);
+  });
+}
+
+// generates a short shareable code, e.g. "ASCII-X7K2"
+// this becomes our PeerJS peer id so the other person can dial it directly
+function makeCallCode() {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no confusing 0/O/1/I
+  let code = '';
+  for (let i=0; i<6; i++) code += chars[Math.floor(Math.random()*chars.length)];
+  return code;
+}
+
+async function generateCallCode() {
+  callModalBody.innerHTML = `<h3>📡 Setting up...</h3><p>Getting your camera and a call code ready.</p>`;
+
+  const ok = await ensurePeerLib();
+  if (!ok) { callModalBody.innerHTML = `<h3>Error</h3><p>Could not load calling library. Check your connection.</p>`; return; }
+
+  try {
+    if (!camStream) camStream = await getCamStream(camFacingSel.value);
+  } catch(err) {
+    callModalBody.innerHTML = `<h3>Camera needed</h3><p>${err.message || 'Could not access camera/mic.'}</p>`;
+    return;
+  }
+
+  myCallCode = 'ascii-' + makeCallCode().toLowerCase();
+  peer = new Peer(myCallCode);
+
+  peer.on('open', id => {
+    const shortCode = id.replace('ascii-','').toUpperCase();
+    callModalBody.innerHTML = `
+      <h3>📡 Your call code</h3>
+      <p>Send this code to your friend. They paste it into "join call" on their side.</p>
+      <div class="call-code-box" id="code-display" title="Click to copy">${shortCode}</div>
+      <p style="font-size:11px">Tap the code to copy it</p>
+      <p style="margin-top:14px;color:var(--cam)">Waiting for them to join...</p>
+    `;
+    document.getElementById('code-display').addEventListener('click', () => {
+      navigator.clipboard.writeText(shortCode).catch(()=>{});
+      setStatus('Code copied to clipboard','call');
+    });
+  });
+
+  // someone is calling US (they entered our code)
+  peer.on('call', incomingCall => {
+    incomingCall.answer(camStream);
+    setupActiveCall(incomingCall);
+  });
+
+  peer.on('error', err => {
+    console.error('peer error', err);
+    callModalBody.innerHTML = `<h3>Connection error</h3><p>${err.type || err.message}</p>`;
+  });
+}
+
+async function joinCall(shortCode) {
+  callModalBody.innerHTML = `<h3>📡 Connecting...</h3><p>Calling ${shortCode}...</p>`;
+
+  const ok = await ensurePeerLib();
+  if (!ok) { callModalBody.innerHTML = `<h3>Error</h3><p>Could not load calling library.</p>`; return; }
+
+  try {
+    if (!camStream) camStream = await getCamStream(camFacingSel.value);
+  } catch(err) {
+    callModalBody.innerHTML = `<h3>Camera needed</h3><p>${err.message || 'Could not access camera/mic.'}</p>`;
+    return;
+  }
+
+  peer = new Peer(); // random id for us, we're dialing out
+
+  peer.on('open', () => {
+    const targetId = 'ascii-' + shortCode.toLowerCase();
+    const outgoingCall = peer.call(targetId, camStream);
+    if (!outgoingCall) {
+      callModalBody.innerHTML = `<h3>Could not connect</h3><p>Check the code and try again.</p>`;
+      return;
+    }
+    setupActiveCall(outgoingCall);
+  });
+
+  peer.on('error', err => {
+    console.error('peer error', err);
+    let msg = err.message || err.type;
+    if (err.type === 'peer-unavailable') msg = 'That code is not active right now — double check it.';
+    callModalBody.innerHTML = `<h3>Connection failed</h3><p>${msg}</p>`;
+  });
+}
+
+function setupActiveCall(call) {
+  activeCall = call;
+  closeCallModal();
+
+  call.on('stream', remoteStream => {
+    remoteVid.srcObject = remoteStream;
+    remoteVid.play();
+    remotePip.style.display = 'block';
+    startRemoteLoop();
+  });
+
+  call.on('close', () => { setStatus('Call ended by the other side.'); stopCall(); });
+  call.on('error', err => { setStatus('Call error: '+err, 'err'); stopCall(); });
+
+  // wire our local video element to the cam stream (same as webcam mode)
+  camVid.srcObject = camStream;
+  camVid.play();
+
+  callMode = true;
+  callBtn.classList.add('active');
+  playerWrap.classList.add('call-mode');
+  callBadge.style.display = 'block';
+  speedCtrl.classList.add('hidden');
+  bgCtrl.style.display = '';
+  camFacingCtrl.style.display = '';
+
+  progressBar.disabled = true;
+  timeDisp.textContent = 'Live call';
+  placeholder.style.display = 'none';
+  renderCanvas.style.display = 'block';
+
+  setBtns(true);
+  progressBar.disabled = true;
+
+  running = true;
+  startLoop();
+  dot.classList.add('on','call');
+  setStatus('On call 📡','call');
+  updateColsDisplay();
+}
+
+// render the remote person's video into the small picture-in-picture canvas
+// kept simple - just a live mirror of their feed, not run through our ascii pipeline
+// (they're running their own ascii pipeline on their end and sending US that already
+//  if they also have this page open, OR raw video if they dont — either way we just show it)
+function startRemoteLoop() {
+  const draw = () => {
+    if (!callMode) return;
+    if (remoteVid.readyState >= 2 && remoteVid.videoWidth > 0) {
+      remoteCanvas.width  = 160;
+      remoteCanvas.height = Math.round(160 * (remoteVid.videoHeight/remoteVid.videoWidth));
+      remoteCtx.drawImage(remoteVid, 0, 0, remoteCanvas.width, remoteCanvas.height);
+    }
+    requestAnimationFrame(draw);
+  };
+  draw();
+}
+
+function stopCall() {
+  if (activeCall) { activeCall.close(); activeCall = null; }
+  if (peer) { peer.destroy(); peer = null; }
+  if (camStream) { camStream.getTracks().forEach(t=>t.stop()); camStream=null; }
+  camVid.srcObject = null;
+  remoteVid.srcObject = null;
+
+  callMode = false;
+  callBtn.classList.remove('active');
+  playerWrap.classList.remove('call-mode');
+  callBadge.style.display = 'none';
+  remotePip.style.display = 'none';
+  speedCtrl.classList.remove('hidden');
+  bgCtrl.style.display = 'none';
+  camFacingCtrl.style.display = 'none';
+  segmentMask = null;
+
+  stopRender();
+  progressBar.disabled = false;
+  timeDisp.textContent = '0:00 / 0:00';
+  showPlaceholder('Call ended');
+  setStatus('Call ended.');
+}
+
+// ---- misc ----
+
+function showPlaceholder(msg) {
+  renderCanvas.style.display='none';
+  placeholder.style.display='block';
+  placeholder.innerHTML=`
+    <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
+    </svg>
+    ${msg}`;
+}
+
+window.addEventListener('resize', ()=>{ if(renderCanvas.style.display!=='none') drawFrame(); });
+
+// mobile defaults
+if (window.innerWidth<=600) { colsSlider.value=60; fpsCap.value='15'; }
+
+updateColsDisplay();
+</script>
+
+<!-- mediapipe tasks-vision — used only for background removal (selfie segmentation)
+     runs 100% locally in the browser via wasm/webgl, no frames sent anywhere
+     https://ai.google.dev/edge/mediapipe/solutions/vision/image_segmenter (Apache 2.0) -->
+<script type="module">
+  import { ImageSegmenter, FilesetResolver } from 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs';
+  window.ImageSegmenter   = ImageSegmenter;
+  window.FilesetResolver  = FilesetResolver;
+</script>
+
+
+</body>
+</html>
